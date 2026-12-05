@@ -270,5 +270,9 @@ async def index():
 
 if (WEB_DIR / "css").exists():
     app.mount("/css", StaticFiles(directory=str(WEB_DIR / "css")), name="css")
+# /js 必须挂载：液态玻璃的 glass-init.js / liquidglass.js 在这里，
+# 漏了它前端 404，控制栏就只剩一层透明卡片，看起来「没有玻璃」
+if (WEB_DIR / "js").exists():
+    app.mount("/js", StaticFiles(directory=str(WEB_DIR / "js")), name="js")
 if (WEB_DIR / "img").exists():
     app.mount("/img", StaticFiles(directory=str(WEB_DIR / "img")), name="img")

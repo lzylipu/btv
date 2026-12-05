@@ -36,6 +36,30 @@ BTV is a **Bilibili-inspired dark-theme fullscreen random short video player** �
 
 ---
 
+## 🎨 UI & Responsive
+
+### Liquid-glass control bar 🧊
+
+The bottom control bar is **real WebGL refraction** (`web/js/liquidglass.js`, no third-party runtime dependency), not a CSS blur:
+
+- The glass layer `#lgBar` is positioned from the measured rect of `#barCard` by `glass-init.js`, and re-aligns on rotation, window resize and transition end
+- Lenses sample the current video frame and refresh at 24 fps while playing; **rendering stops completely when the bar hides**, so no idle GPU cost
+- Auto-hides after 3 s during playback; **stays visible while paused**
+- On portrait phones the 16:9 video is centered, so the bar sits on the black letterbox area — pure refraction of black is still black. Portrait therefore adds a very light frost fill, a hairline top highlight and a 1 px border (`@media (max-aspect-ratio: 1/1)`); landscape and desktop keep pure refraction
+
+### Desktop / mobile layout 📐
+
+| Form | Rule | Behaviour |
+|------|------|-----------|
+| Phone portrait | `max-width: 768px` | Tighter card, larger buttons, volume slider hidden, bar respects safe area |
+| Phone landscape | `(max-height: 520px) and (pointer: coarse)` | Same mobile styling (landscape CSS width is 840–932 px, a width-only query misses it) |
+| Desktop | none of the above | Control card capped at 740 px and centered, thicker progress bar on hover, expandable slider |
+
+- Bottom padding includes `env(safe-area-inset-bottom)` to clear the gesture bar and notch
+- No page reload on form change: the glass layer repositions on `resize` / `orientationchange` / `transitionend`
+
+---
+
 ## 🚀 Quick Start
 
 ### 📦 Docker One-Liner
