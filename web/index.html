@@ -7,11 +7,15 @@
 <link rel="icon" href="/img/favicon.ico">
 <title>BTV</title>
 <link rel="stylesheet" href="/css/style.css">
+<script type="module" src="/js/glass-init.js"></script>
 </head>
 <body>
 
 <div id="wrap">
-<video id="player" preload autoplay playsinline></video>
+<div id="lgRoot" class="lg-root">
+  <video id="player" preload autoplay playsinline></video>
+  <div id="lgBar" class="lg-layer"></div>
+</div>
 
 <!-- 常驻顶部信息栏 -->
 <div class="btv-topbar" id="topbar">
@@ -20,6 +24,9 @@
 </div>
 
 <div class="btv-controls" id="controls">
+  <div class="btv-hud" id="hud"></div>
+  <div class="btv-bar-shell" id="barShell">
+  <div class="btv-card" id="barCard">
   <div class="btv-progress" id="progressWrap">
     <div class="btv-progress-bg">
       <div class="btv-progress-fill" id="progressFill"></div>
@@ -41,6 +48,8 @@
       <button class="btv-btn" id="btnFullscreen">⛶</button>
     </div>
   </div>
+  </div>
+  </div>
 </div>
 
 <div class="btv-loading" id="loading"><div class="btv-spinner"></div></div>
@@ -61,6 +70,7 @@ VN=document.getElementById('videoName'),CLK=document.getElementById('clockDispla
 TB=document.getElementById('topbar');
 
 var SL=[],Si=-1,H=[],Hi=-1,vol=1,muted=!1;
+var HUD=document.getElementById('hud'),hudTimer=null;
 var isMobile=/Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent);
 var controlsVisible=!1,hideTimer=null;
 var seekStep=20;
@@ -70,11 +80,18 @@ var speeds=[0.5,1,1.5,2,3],speedIdx=1,curSpeed=1;
 var longPressTimer=null,longPressSpeed=2,isLongPress=!1,preLongSpeed=1;
 
 function toast(m){T.textContent=m;T.classList.add('show');clearTimeout(T._t);T._t=setTimeout(function(){T.classList.remove('show')},2e3)}
+/* 调节提示：控制卡上方的实心小胶囊，不参与玻璃，1.1s 自动收 */
+function hud(m,ms,anchor){if(!HUD)return;HUD.textContent=m;
+  if(anchor&&C){var a=anchor.getBoundingClientRect?anchor.getBoundingClientRect():null;
+    if(a){var cr=C.getBoundingClientRect();var cx=a.left+a.width/2-cr.left;
+      cx=Math.max(58,Math.min(cr.width-58,cx));HUD.style.left=cx+'px';}else if(typeof anchor==='number'){HUD.style.left=anchor+'px'}}
+  HUD.classList.add('show');clearTimeout(hudTimer);hudTimer=setTimeout(function(){HUD.classList.remove('show')},ms||1100)}
+function hideHud(){if(!HUD)return;clearTimeout(hudTimer);HUD.classList.remove('show')}
 function fmt(s){if(!s||isNaN(s)||s===Infinity)return'00:00';var m=Math.floor(s/60),sec=Math.floor(s%60);return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')}
 function fmtSpeed(r){return r>=1?r+'x':r+'x'}
-function setSpeed(r){curSpeed=Math.max(0.25,Math.min(5,r));V.playbackRate=curSpeed;SB.textContent=fmtSpeed(curSpeed);toast('倍速 '+fmtSpeed(curSpeed))}
-function cycleSpeed(){speedIdx=(speedIdx+1)%speeds.length;curSpeed=speeds[speedIdx];V.playbackRate=curSpeed;SB.textContent=fmtSpeed(curSpeed);toast('倍速 '+fmtSpeed(curSpeed))}
-function setVol(v){vol=Math.max(0,Math.min(1,v));V.volume=vol;V.muted=vol===0;VS.value=Math.round(vol*100);VB.textContent=vol===0?'🔇':vol<0.5?'🔉':'🔊';toast('音量 '+Math.round(vol*100)+'%')}
+function setSpeed(r){curSpeed=Math.max(0.25,Math.min(5,r));V.playbackRate=curSpeed;SB.textContent=fmtSpeed(curSpeed);hud('倍速 '+fmtSpeed(curSpeed),1200,SB)}
+function cycleSpeed(){speedIdx=(speedIdx+1)%speeds.length;curSpeed=speeds[speedIdx];V.playbackRate=curSpeed;SB.textContent=fmtSpeed(curSpeed);hud('倍速 '+fmtSpeed(curSpeed),1200,SB)}
+function setVol(v){vol=Math.max(0,Math.min(1,v));V.volume=vol;V.muted=vol===0;VS.value=Math.round(vol*100);VB.textContent=vol===0?'🔇':vol<0.5?'🔉':'🔊';hud('音量 '+Math.round(vol*100)+'%',1200,VB)}
 function updateSourceName(){if(!SN)return;SN.textContent=Si===0?'全部源':SL[Si-1]||'全部源'}
 
 function updateClock(){
@@ -84,18 +101,20 @@ function updateClock(){
 updateClock();
 setInterval(updateClock,10000);
 
+/* 暂停时控制栏常驻（不排隐藏定时器）；播放中 3 秒后自动隐藏 */
+var HIDE_DELAY=3e3;
+function scheduleHide(){
+  clearTimeout(hideTimer);
+  if(V.paused)return;
+  hideTimer=setTimeout(function(){
+    if(!V.paused){controlsVisible=!1;C.classList.remove('show');TB.classList.remove('show')}
+  },HIDE_DELAY);
+}
 function showControls(){
   controlsVisible=!0;
   C.classList.add('show');
   TB.classList.add('show');
-  clearTimeout(hideTimer);
-  hideTimer=setTimeout(function(){
-    if(!V.paused){
-      controlsVisible=!1;
-      C.classList.remove('show');
-      TB.classList.remove('show');
-    }
-  },5e3);
+  scheduleHide();
 }
 function hideControlsNow(){
   controlsVisible=!1;
@@ -305,7 +324,7 @@ VB.addEventListener('click',function(e){
   e.stopPropagation();
   muted=!muted;V.muted=muted;
   VB.textContent=muted?'🔇':vol===0?'🔇':vol<0.5?'🔉':'🔊';
-  toast(muted?'已静音':'已取消静音');
+  hud(muted?'已静音':'已取消静音',1200,VB);
 });
 
 /* 倍速按钮 */
@@ -492,7 +511,7 @@ if(!isMobile){
       case'ArrowRight':seekDelta(seekStep);break;
       case'ArrowUp':setVol(vol+0.1);break;
       case'ArrowDown':setVol(vol-0.1);break;
-      case'v':case'V':muted=!muted;V.muted=muted;VB.textContent=muted?'🔇':vol<0.5?'🔉':'🔊';toast(muted?'已静音':'已取消静音');break;
+      case'v':case'V':muted=!muted;V.muted=muted;VB.textContent=muted?'🔇':vol<0.5?'🔉':'🔊';hud(muted?'已静音':'已取消静音',1200,VB);break;
       case'f':case'F':if(isFullscreen()){exitFS()}else{requestFS()}break;
       case'd':case'D':cycleSpeed();break;
       case's':case'S':cycleSource();break;
@@ -502,20 +521,21 @@ if(!isMobile){
   document.addEventListener('wheel',function(e){e.preventDefault();setVol(vol-e.deltaY*0.001)},{passive:!1});
   document.addEventListener('mousemove',function(){showControls()});
   C.addEventListener('mouseenter',function(){clearTimeout(hideTimer)});
-  C.addEventListener('mouseleave',function(){hideTimer=setTimeout(function(){if(!V.paused){C.classList.remove('show');TB.classList.remove('show');controlsVisible=!1}},5e3)});
+  C.addEventListener('mouseleave',function(){scheduleHide()});
 
   PW.addEventListener('click',function(e){
     e.stopPropagation();
     if(!V.duration)return;
     var r=PW.getBoundingClientRect();
     V.currentTime=((e.clientX-r.left)/r.width)*V.duration;
-    toast('进度 '+fmt(V.currentTime)+' / '+fmt(V.duration));
+    hud('进度 '+fmt(V.currentTime)+' / '+fmt(V.duration),1500);
   });
 
-  var progressDragging=!1;
-  PW.addEventListener('mousedown',function(e){e.preventDefault();progressDragging=!0;var r=PW.getBoundingClientRect();V.currentTime=Math.max(0,Math.min(V.duration,((e.clientX-r.left)/r.width)*V.duration))});
-  document.addEventListener('mousemove',function(e){if(progressDragging&&V.duration){var r=PW.getBoundingClientRect();V.currentTime=Math.max(0,Math.min(V.duration,((e.clientX-r.left)/r.width)*V.duration))}});
-  document.addEventListener('mouseup',function(){progressDragging=!1});
+  var progressDragging=!1,seekX=0;
+  function seekAt(cx){var r=PW.getBoundingClientRect();if(!r.width)return;V.currentTime=Math.max(0,Math.min(V.duration||0,((cx-r.left)/r.width)*(V.duration||0)));var cr=C.getBoundingClientRect();hud(fmt(V.currentTime)+' / '+fmt(V.duration),1500,cx-cr.left)}
+  PW.addEventListener('mousedown',function(e){e.preventDefault();progressDragging=!0;PW.classList.add('dragging');seekAt(e.clientX)});
+  document.addEventListener('mousemove',function(e){if(progressDragging){seekAt(e.clientX)}});
+  document.addEventListener('mouseup',function(){if(!progressDragging)return;progressDragging=!1;PW.classList.remove('dragging');hideHud()});
 }
 
 /* 移动端 */

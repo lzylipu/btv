@@ -3,61 +3,85 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:-ap
 #wrap{position:fixed;top:0;left:0;width:100%;height:100%;background:#000}
 #wrap.fs{width:100vw!important;height:100vh!important;z-index:99999;background:#000}
 :fullscreen #wrap,#wrap:-webkit-full-screen{width:100vw!important;height:100vh!important;background:#000}
-video{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;cursor:pointer}
+.lg-root{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:#000}
+video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;cursor:pointer;pointer-events:auto}
+/* 玻璃层：矩形由 js 按 DOM 实测位置写进去，这里只管裁掉库外扩的投影垫片 */
+.lg-layer{position:absolute;z-index:1;clip-path:inset(0);transition:opacity .4s}
 
-.btv-controls{position:fixed;bottom:0;left:0;right:0;z-index:10;background:linear-gradient(transparent,rgba(0,0,0,.85));padding:30px 16px 16px;opacity:0;transition:opacity .4s;pointer-events:none}
+.btv-controls{position:fixed;bottom:0;left:0;right:0;z-index:10;padding:24px 16px 20px;opacity:0;transition:opacity .4s;pointer-events:none}
 .btv-controls.show{opacity:1;pointer-events:auto}
+/* 控制卡：外壳全透明，圆角/材质/投影都交给 #lgBar 那块玻璃 */
+.btv-bar-shell{position:relative;z-index:1;max-width:740px;margin:0 auto}
+.btv-card{background:none;border:0;border-radius:26px;padding:14px 18px 10px;box-shadow:0 18px 48px rgba(0,0,0,.34),0 2px 10px rgba(0,0,0,.22)}
+/* 视频底什么颜色都有，白字必须有阴影才立得住（玻璃只能压采样亮度，管不了文字） */
+.btv-controls,.btv-topbar,.btv-toast{text-shadow:0 1px 3px rgba(0,0,0,.55)}
 
-.btv-progress{padding:0 4px 8px;cursor:pointer}
-.btv-progress-bg{width:100%;height:4px;background:rgba(255,255,255,.25);border-radius:2px;position:relative}
-.btv-progress-fill{height:100%;background:#00b3ff;border-radius:2px;position:absolute;left:0;top:0;width:0;transition:width .1s linear}
-.btv-progress-thumb{width:12px;height:12px;background:#fff;border-radius:50%;position:absolute;top:50%;transform:translate(-50%,-50%);left:0;display:none}
-.btv-progress:hover .btv-progress-thumb,.btv-progress:active .btv-progress-thumb{display:block}
-.btv-progress:hover .btv-progress-bg{height:6px}
+.btv-progress{padding:2px 2px 12px;cursor:pointer;touch-action:none}
+.btv-progress-bg{width:100%;height:6px;background:rgba(10,10,12,.46);box-shadow:inset 0 0 0 1px rgba(255,255,255,.20);border-radius:99px;position:relative;transition:height .18s ease}
+.btv-progress-fill{height:100%;background:rgba(255,255,255,.94);border-radius:99px;position:absolute;left:0;top:0;width:0}
+.btv-progress-thumb{width:14px;height:14px;background:#fff;border-radius:99px;position:absolute;top:50%;transform:translate(-50%,-50%);left:0;opacity:0;transition:opacity .18s,width .22s cubic-bezier(.22,.9,.25,1),height .22s cubic-bezier(.22,.9,.25,1);box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.btv-progress:hover .btv-progress-bg{height:8px}
+.btv-progress:hover .btv-progress-thumb,.btv-progress.dragging .btv-progress-thumb{opacity:1}
+.btv-progress.dragging .btv-progress-thumb{width:28px;height:16px}
+.btv-progress.dragging .btv-progress-bg{height:8px}
 
-.btv-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.btv-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;height:36px}
 .btv-bar-left,.btv-bar-right{display:flex;align-items:center;gap:4px}
 
-.btv-btn{background:none;border:none;color:#fff;font-size:22px;padding:6px 8px;cursor:pointer;border-radius:6px;transition:background .2s;line-height:1}
-.btv-btn:hover{background:rgba(255,255,255,.15)}
-.btv-btn:active{background:rgba(255,255,255,.25)}
+.btv-btn{background:none;border:none;color:#fff;font-size:20px;padding:5px 8px;cursor:pointer;border-radius:10px;transition:background .2s,transform .12s;line-height:1}
+.btv-btn:hover{background:rgba(255,255,255,.16)}
+.btv-btn:active{background:rgba(255,255,255,.26);transform:scale(.94)}
 
 .btv-source-name{
-  color:rgba(255,255,255,.85);
+  color:rgba(255,255,255,.9);
   font-size:12px;
-  padding:3px 14px;
-  border-radius:20px;
-  background:rgba(255,255,255,.12);
-  border:1px solid rgba(255,255,255,.18);
+  padding:4px 14px;
+  border-radius:99px;
+  background:rgba(255,255,255,.1);
+  border:1px solid rgba(255,255,255,.16);
   cursor:pointer;
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
-  max-width:120px;
-  line-height:1.4;
+  max-width:160px;
+  line-height:1.5;
   user-select:none;
   -webkit-user-select:none;
   transition:background .2s;
 }
-.btv-source-name:hover{background:rgba(255,255,255,.22)}
-.btv-source-name:active{background:rgba(255,255,255,.32)}
+.btv-source-name:hover{background:rgba(255,255,255,.2)}
+.btv-source-name:active{background:rgba(255,255,255,.3)}
 
-.btv-time{color:rgba(255,255,255,.7);font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 6px}
+.btv-time{color:rgba(255,255,255,.84);font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 6px;letter-spacing:.02em}
 
 .btv-vol-slider-wrap{display:none;align-items:center}
 .btv-vol-btn:hover+.btv-vol-slider-wrap,.btv-vol-slider-wrap:hover{display:flex}
-.btv-vol-slider{-webkit-appearance:none;appearance:none;width:60px;height:4px;background:rgba(255,255,255,.25);border-radius:2px;outline:none}
-.btv-vol-slider::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;background:#fff;border-radius:50%;cursor:pointer}
+.btv-vol-slider{-webkit-appearance:none;appearance:none;width:72px;height:4px;background:rgba(10,10,12,.46);box-shadow:inset 0 0 0 1px rgba(255,255,255,.20);border-radius:99px;outline:none}
+.btv-vol-slider::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;background:#fff;border-radius:50%;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.3)}
 .btv-vol-slider::-moz-range-thumb{width:12px;height:12px;background:#fff;border-radius:50%;border:none;cursor:pointer}
 
-.btv-btn.active{background:rgba(0,179,255,.3);color:#00b3ff}
+.btv-btn.active{background:rgba(255,255,255,.24);color:#fff}
+
+/* 调节提示：实心小胶囊，不用玻璃（不进 lgBar，避免残留一帧旧透镜） */
+.btv-hud{
+  position:absolute;left:50%;bottom:100%;transform:translate(-50%,4px);
+  margin-bottom:10px;
+  padding:7px 16px;border-radius:99px;
+  background:rgba(18,18,20,.82);
+  border:1px solid rgba(255,255,255,.12);
+  color:#fff;font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.02em;
+  white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .18s ease,transform .18s ease;
+}
+.btv-hud.show{opacity:1;transform:translate(-50%,0)}
 
 .btv-loading{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:30;display:none}
 .btv-loading.show{display:block}
 .btv-spinner{width:40px;height:40px;border:3px solid rgba(255,255,255,.2);border-top-color:#00b3ff;border-radius:50%;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
-.btv-toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:60;background:rgba(0,0,0,.8);color:#fff;padding:10px 24px;border-radius:8px;font-size:14px;pointer-events:none;opacity:0;transition:opacity .3s}
+/* 通用提示：屏幕下方、控制卡上方，实心胶囊，不带玻璃 */
+.btv-toast{position:fixed;left:50%;bottom:150px;transform:translate(-50%,0);z-index:60;background:rgba(18,18,20,.86);border:1px solid rgba(255,255,255,.1);color:#fff;padding:9px 20px;border-radius:99px;font-size:13px;max-width:80vw;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s}
 .btv-toast.show{opacity:1}
 
 .btv-topbar{
@@ -78,7 +102,6 @@ video{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;curs
   color:#fff;
   font-size:14px;
   font-weight:600;
-  text-shadow:0 1px 4px rgba(0,0,0,.8);
   max-width:65%;
   white-space:nowrap;
   overflow:hidden;
@@ -88,25 +111,27 @@ video{position:fixed;top:0;left:0;width:100%;height:100%;object-fit:contain;curs
   color:rgba(255,255,255,.85);
   font-size:13px;
   font-variant-numeric:tabular-nums;
-  text-shadow:0 1px 4px rgba(0,0,0,.8);
   white-space:nowrap;
 }
 
-/* 移动端：默认值1.5倍 + 控制栏+5px */
+/* 移动端：卡片收边、控件放大 */
 @media(max-width:768px){
-  .btv-controls{padding:35px 12px 23px}
-  .btv-progress{padding:0 4px 12px}
-  .btv-progress-bg{height:6px;border-radius:3px}
+  .btv-controls{padding:20px 10px 16px}
+  .btv-card{border-radius:24px;padding:10px 12px 6px}
+  .btv-topbar{top:10px;left:12px;right:12px;padding:9px 14px}
+  .btv-progress{padding:2px 2px 10px}
+  .btv-progress-bg{height:7px;border-radius:99px}
   .btv-progress-thumb{width:18px;height:18px}
-  .btv-bar{gap:12px}
-  .btv-bar-left,.btv-bar-right{gap:6px}
-  .btv-btn{font-size:27px;padding:9px 12px}
-  .btv-source-name{font-size:17px;padding:3px 15px;max-width:135px;border-radius:30px}
-  .btv-time{font-size:17px;padding:0 9px}
+  .btv-bar{gap:8px;height:44px}
+  .btv-bar-left,.btv-bar-right{gap:2px}
+  .btv-btn{font-size:23px;padding:8px 8px}
+  .btv-source-name{font-size:14px;padding:3px 12px;max-width:120px;border-radius:99px}
+  .btv-time{font-size:14px;padding:0 5px}
   .btv-vol-slider-wrap{display:none!important}
   .btv-vol-btn:hover+.btv-vol-slider-wrap{display:none!important}
   .btv-topbar{padding:12px 14px 8px}
   .btv-topbar-left{font-size:16px;max-width:55%}
   .btv-topbar-right{font-size:15px}
-  .btv-toast{padding:10px 24px;font-size:16px}
+  .btv-toast{bottom:120px;font-size:14px}
+  .btv-hud{font-size:14px;padding:7px 14px}
 }
