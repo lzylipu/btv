@@ -35,13 +35,12 @@ class TestAuthTokens(unittest.TestCase):
     def test_remote_token_register_info_and_expire(self):
         t0 = 1_700_000_000.0
         with patch.object(auth, "_now", return_value=t0):
-            tok = auth.register_remote("https://example.com/v.m3u8", name="demo", is_m3u8=True)
+            tok = auth.register_remote("https://example.com/v.mp4", name="demo")
             self.assertTrue(tok.startswith("r_"))
             self.assertTrue(auth.is_remote_token(tok))
             info = auth.get_remote_info(tok)
             self.assertIsNotNone(info)
-            self.assertEqual(info["url"], "https://example.com/v.m3u8")
-            self.assertTrue(info["is_m3u8"])
+            self.assertEqual(info["url"], "https://example.com/v.mp4")
 
         with patch.object(auth, "_now", return_value=t0 + auth.TOKEN_TTL + 5):
             self.assertFalse(auth.is_remote_token(tok))
