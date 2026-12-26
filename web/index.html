@@ -52,6 +52,8 @@
   </div>
 </div>
 
+<div class="btv-gesture-hud" id="gestureHud"></div>
+
 <div class="btv-loading" id="loading"><div class="btv-spinner"></div></div>
 </div>
 
@@ -71,6 +73,7 @@ TB=document.getElementById('topbar');
 
 var SL=[],Si=-1,H=[],Hi=-1,vol=1,muted=!1;
 var HUD=document.getElementById('hud'),hudTimer=null;
+var GH=document.getElementById('gestureHud'),gestureHudTimer=null,seekingPreview=!1;
 var isMobile=/Android|iPhone|iPod|iPad|Mobile/i.test(navigator.userAgent);
 var controlsVisible=!1,hideTimer=null;
 var seekStep=20;
@@ -87,11 +90,14 @@ function hud(m,ms,anchor){if(!HUD)return;HUD.textContent=m;
       cx=Math.max(58,Math.min(cr.width-58,cx));HUD.style.left=cx+'px';}else if(typeof anchor==='number'){HUD.style.left=anchor+'px'}}
   HUD.classList.add('show');clearTimeout(hudTimer);hudTimer=setTimeout(function(){HUD.classList.remove('show')},ms||1100)}
 function hideHud(){if(!HUD)return;clearTimeout(hudTimer);HUD.classList.remove('show')}
+/* 手势提示独立于控制栏，控制栏隐藏时也能看到音量/进度反馈 */
+function showGestureHud(m,ms){if(!GH)return;GH.textContent=m;GH.classList.add('show');clearTimeout(gestureHudTimer);if(ms!==0)gestureHudTimer=setTimeout(function(){GH.classList.remove('show')},ms||1e3)}
+function hideGestureHud(){if(!GH)return;clearTimeout(gestureHudTimer);GH.classList.remove('show')}
 function fmt(s){if(!s||isNaN(s)||s===Infinity)return'00:00';var m=Math.floor(s/60),sec=Math.floor(s%60);return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')}
 function fmtSpeed(r){return r>=1?r+'x':r+'x'}
 function setSpeed(r){curSpeed=Math.max(0.25,Math.min(5,r));V.playbackRate=curSpeed;SB.textContent=fmtSpeed(curSpeed);hud('倍速 '+fmtSpeed(curSpeed),1200,SB)}
 function cycleSpeed(){speedIdx=(speedIdx+1)%speeds.length;curSpeed=speeds[speedIdx];V.playbackRate=curSpeed;SB.textContent=fmtSpeed(curSpeed);hud('倍速 '+fmtSpeed(curSpeed),1200,SB)}
-function setVol(v){vol=Math.max(0,Math.min(1,v));V.volume=vol;V.muted=vol===0;VS.value=Math.round(vol*100);VB.textContent=vol===0?'🔇':vol<0.5?'🔉':'🔊';hud('音量 '+Math.round(vol*100)+'%',1200,VB)}
+function setVol(v,silent){vol=Math.max(0,Math.min(1,v));muted=vol===0;V.volume=vol;V.muted=muted;VS.value=Math.round(vol*100);VB.textContent=vol===0?'🔇':vol<0.5?'🔉':'🔊';if(!silent)hud('音量 '+Math.round(vol*100)+'%',1200,VB)}
 function updateSourceName(){if(!SN)return;SN.textContent=Si===0?'全部源':SL[Si-1]||'全部源'}
 
 function updateClock(){
@@ -101,8 +107,8 @@ function updateClock(){
 updateClock();
 setInterval(updateClock,10000);
 
-/* 暂停时控制栏常驻（不排隐藏定时器）；播放中 3 秒后自动隐藏 */
-var HIDE_DELAY=3e3;
+/* 暂停时控制栏常驻（不排隐藏定时器）；播放中闲置 2 秒后自动隐藏 */
+var HIDE_DELAY=2e3;
 function scheduleHide(){
   clearTimeout(hideTimer);
   if(V.paused)return;
@@ -233,34 +239,61 @@ function reloadCurrent(){
   },100);
 }
 
-V.addEventListener('timeupdate',function(){
-  if(!V.duration)return;
-  var p=(V.currentTime/V.duration)*100;
+function renderProgress(t,d){
+  if(!d)return;
+  var p=Math.max(0,Math.min(100,(t/d)*100));
   P.style.width=p+'%';
   Th.style.left=p+'%';
-  TD.textContent=fmt(V.currentTime)+' / '+fmt(V.duration);
+  TD.textContent=fmt(t)+' / '+fmt(d);
+}
+V.addEventListener('timeupdate',function(){
+  if(seekingPreview)return;
+  renderProgress(V.currentTime,V.duration);
 });
 
-/* 核心交互：单击暂停/显控制栏，双击全屏，长按2倍速 */
-var lastTap=0,dblTapTimer=null;
+/* 核心交互：单击切换控制栏；控制栏显示时双击暂停/播放，隐藏时双击切换横竖屏；长按2倍速 */
+var lastTap=0,dblTapTimer=null,DOUBLE_TAP_MS=300,suppressClickUntil=0;
 
-function handleVideoTap(e){
+function togglePlayback(){
+  if(V.paused){V.play().catch(function(){})}else{V.pause()}
+  if(V.paused){clearTimeout(hideTimer)}else{showControls()}
+}
+
+function toggleFullscreenOrOrientation(){
+  if(isFullscreen()){exitFS();return}
+  if(W.classList.contains('fs')){wantFS=!1;W.classList.remove('fs');unlockOrientation();return}
+  requestFS();
+}
+
+function handleVideoTap(e,tapAt){
   if(e)e.preventDefault();
-  var now=Date.now();
+  var now=tapAt||Date.now();
 
-  if(now-lastTap<300){
-    clearTimeout(dblTapTimer);
-    lastTap=0;
-    if(isFullscreen()){
-      exitFS();
-    }else{
-      requestFS();
-    }
+  if(lastTap&&now-lastTap<DOUBLE_TAP_MS){
+    clearTimeout(dblTapTimer);dblTapTimer=null;lastTap=0;
+    if(controlsVisible){togglePlayback()}else{toggleFullscreenOrOrientation()}
     return;
   }
   lastTap=now;
 
   dblTapTimer=setTimeout(function(){
+    dblTapTimer=null;lastTap=0;
+    if(controlsVisible){hideControlsNow()}else{showControls()}
+  },DOUBLE_TAP_MS);
+}
+
+/* 桌面端保持原来的鼠标习惯：单击控制栏显示时暂停/播放，隐藏时呼出；双击全屏 */
+function handleDesktopTap(e){
+  if(e)e.preventDefault();
+  var now=Date.now();
+  if(now-lastTap<300){
+    clearTimeout(dblTapTimer);dblTapTimer=null;lastTap=0;
+    if(isFullscreen()){exitFS()}else{requestFS()}
+    return;
+  }
+  lastTap=now;
+  dblTapTimer=setTimeout(function(){
+    dblTapTimer=null;lastTap=0;
     if(controlsVisible){
       if(V.paused){V.play().catch(function(){})}else{V.pause()}
       if(V.paused){clearTimeout(hideTimer)}
@@ -277,6 +310,8 @@ function handleLongPressStart(e){
   longPressTimer=setTimeout(function(){
     isLongPress=!0;
     setSpeed(longPressSpeed);
+    suppressClickUntil=Date.now()+600;
+    showGestureHud('2× 倍速',0);
   },500);
 }
 
@@ -285,6 +320,8 @@ function handleLongPressEnd(e){
   if(isLongPress){
     isLongPress=!1;
     setSpeed(preLongSpeed);
+    suppressClickUntil=Date.now()+400;
+    showGestureHud('原速 '+fmtSpeed(curSpeed),900);
     if(e)e.preventDefault();
   }
 }
@@ -294,28 +331,11 @@ V.addEventListener('mousedown',handleLongPressStart);
 V.addEventListener('mouseup',handleLongPressEnd);
 V.addEventListener('mouseleave',handleLongPressEnd);
 
-/* 移动端长按 = touchstart(>500ms)/touchend */
-V.addEventListener('touchstart',function(e){
-  if(e.target===V)handleLongPressStart(e);
-},{passive:!1});
-V.addEventListener('touchend',function(e){
-  if(e.target===V){
-    if(isLongPress){
-      handleLongPressEnd(e);
-    }else{
-      clearTimeout(longPressTimer);
-      handleVideoTap(e);
-    }
-  }
-},{passive:!1});
-V.addEventListener('touchmove',function(){
-  clearTimeout(longPressTimer);
-  isLongPress=!1;
-},{passive:!0});
-
-/* 桌面端点击兜底 */
+/* 桌面端点击兜底（长按2倍速松手后不触发点击） */
 V.addEventListener('click',function(e){
-  if(!isMobile)handleVideoTap(e);
+  if(isMobile)return;
+  if(Date.now()<suppressClickUntil){e.preventDefault();e.stopPropagation();return}
+  handleDesktopTap(e);
 });
 
 /* 音量 */
@@ -538,43 +558,118 @@ if(!isMobile){
   document.addEventListener('mouseup',function(){if(!progressDragging)return;progressDragging=!1;PW.classList.remove('dragging');hideHud()});
 }
 
-/* 移动端 */
+/* 移动端：统一触摸手势（上下滑音量、左右滑拖动进度、单击/双击、长按2倍速） */
 if(isMobile){
-  var tsX=0,tsY=0,tsVol=0,tActive=!1,halfW=0;
+  var TS=null,pressTimer=null;
+  var TOUCH_SLOP=10;
+  var SEEK_FULL_WIDTH_SECONDS=90;
 
-  document.addEventListener('touchstart',function(e){
-    if(e.target.closest('.btv-btn,.btv-source-name,.btv-vol-slider-wrap,.btv-progress,.btv-controls')){
+  function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+  function isControlTarget(t){return !!(t&&t.closest&&t.closest('.btv-btn,.btv-source-name,.btv-vol-slider-wrap,.btv-progress,.btv-controls'))}
+  function cancelPress(){if(pressTimer){clearTimeout(pressTimer);pressTimer=null}}
+
+  function finishTouch(commit){
+    if(!TS)return;
+    cancelPress();
+    var g=TS;TS=null;
+    if(g.mode==='longpress'){
+      isLongPress=!1;
+      setSpeed(preLongSpeed);
+      showGestureHud('原速 '+fmtSpeed(curSpeed),900);
+      if(controlsVisible&&!V.paused)scheduleHide();
       return;
     }
+    if(g.mode==='seek'){
+      seekingPreview=!1;
+      if(commit&&g.previewTime!=null&&V.duration){
+        V.currentTime=clamp(g.previewTime,0,V.duration);
+        showGestureHud('进度 '+fmt(V.currentTime)+' / '+fmt(V.duration),1e3);
+      }else{
+        renderProgress(V.currentTime,V.duration);
+      }
+    }else if(g.mode==='volume'&&commit){
+      showGestureHud('音量 '+Math.round(vol*100)+'%',1e3);
+    }
+    if(controlsVisible&&!V.paused)scheduleHide();
+  }
+
+  document.addEventListener('touchstart',function(e){
+    if(e.touches.length>1){if(TS)finishTouch(false);return}
+    if(isControlTarget(e.target)){
+      if(dblTapTimer){clearTimeout(dblTapTimer);dblTapTimer=null;lastTap=0}
+      if(controlsVisible)scheduleHide();
+      return;
+    }
+    if(TS)finishTouch(false);
     var t=e.touches[0];
-    tsX=t.clientX;tsY=t.clientY;tsVol=vol;
-    halfW=window.innerWidth/2;tActive=!0;
-  },{passive:!0});
+    clearTimeout(hideTimer);
+    /* 第二下已经按下来时，先撤掉第一下待执行的单击动作，避免双击中途误收起/误呼出 */
+    if(dblTapTimer){clearTimeout(dblTapTimer);dblTapTimer=null}
+    TS={
+      startX:t.clientX,startY:t.clientY,startAt:e.timeStamp||Date.now(),
+      startVol:V.muted?0:vol,
+      startPos:V.currentTime||0,startDur:V.duration||0,
+      mode:'pending',previewTime:null
+    };
+    cancelPress();
+    pressTimer=setTimeout(function(){
+      if(!TS||TS.mode!=='pending')return;
+      TS.mode='longpress';
+      isLongPress=!0;
+      preLongSpeed=curSpeed;
+      setSpeed(longPressSpeed);
+      showGestureHud('2× 倍速',0);
+    },500);
+  },{passive:true});
 
   document.addEventListener('touchmove',function(e){
-    if(!tActive)return;
-    var t=e.touches[0],dx=t.clientX-tsX,dy=t.clientY-tsY;
+    if(!TS)return;
+    var t=e.touches[0];
+    if(!t)return;
+    var dx=t.clientX-TS.startX,dy=t.clientY-TS.startY;
 
-    if(tsX>halfW){
-      if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>5){
-        e.preventDefault();
-        setVol(tsVol-dy/300);
-      }
-    }else{
-      if(Math.abs(dx)>5){
-        e.preventDefault();
-        var step=dx>0?seekStep:-seekStep;
-        V.currentTime=Math.max(0,Math.min(V.duration||0,V.currentTime+step));
-        tsX=t.clientX;
+    if(TS.mode==='pending'){
+      if(Math.max(Math.abs(dx),Math.abs(dy))<TOUCH_SLOP)return;
+      cancelPress();
+      TS.mode=Math.abs(dx)>=Math.abs(dy)?'seek':'volume';
+      if(TS.mode==='seek'){
+        TS.startDur=V.duration||TS.startDur||0;
+        if(!TS.startDur){TS.mode='pending';return}
+        seekingPreview=!0;
       }
     }
-  },{passive:!1});
+    if(TS.mode==='longpress')return;
 
-  document.addEventListener('touchend',function(){tActive=!1},{passive:!0});
+    if(TS.mode==='seek'){
+      e.preventDefault();
+      var dur=TS.startDur;
+      if(!dur){TS.mode='pending';seekingPreview=!1;return}
+      var delta=-dx/window.innerWidth*SEEK_FULL_WIDTH_SECONDS;
+      var target=clamp(TS.startPos+delta,0,dur);
+      TS.previewTime=target;
+      renderProgress(target,dur);
+      showGestureHud((delta>=0?'快进':'后退')+' '+(delta>=0?'+':'-')+Math.abs(Math.round(delta))+'秒 · '+fmt(target)+' / '+fmt(dur),0);
+    }else if(TS.mode==='volume'){
+      e.preventDefault();
+      var span=Math.max(220,Math.min(window.innerHeight*0.6,360));
+      setVol(TS.startVol-dy/span,true);
+      showGestureHud('音量 '+Math.round(vol*100)+'%',0);
+    }
+  },{passive:false});
 
-  /* 进度条触摸（移动端） */
+  function endTouch(e,commit){
+    if(!TS)return;
+    var mode=TS.mode,tapAt=TS.startAt;
+    if(e&&e.cancelable)e.preventDefault();
+    finishTouch(commit);
+    if(mode==='pending'&&commit)handleVideoTap(e,tapAt);
+  }
+  document.addEventListener('touchend',function(e){endTouch(e,true)},{passive:false});
+  document.addEventListener('touchcancel',function(e){endTouch(e,false)},{passive:false});
+
+  /* 进度条触摸（移动端）：拖动期间暂停自动隐藏，松手后重新计时 */
   PW.addEventListener('touchstart',function(e){
-    e.stopPropagation();
+    e.stopPropagation();clearTimeout(hideTimer);
     var t=e.touches[0],r=PW.getBoundingClientRect();
     if(V.duration)V.currentTime=Math.max(0,Math.min(V.duration,((t.clientX-r.left)/r.width)*V.duration));
   },{passive:!1});
@@ -583,7 +678,14 @@ if(isMobile){
     var t=e.touches[0],r=PW.getBoundingClientRect();
     if(V.duration)V.currentTime=Math.max(0,Math.min(V.duration,((t.clientX-r.left)/r.width)*V.duration));
   },{passive:!1});
-  PW.addEventListener('touchend',function(e){e.stopPropagation()},{passive:!1});
+  PW.addEventListener('touchend',function(e){
+    e.stopPropagation();
+    if(controlsVisible&&!V.paused)scheduleHide();
+  },{passive:!1});
+  PW.addEventListener('touchcancel',function(e){
+    e.stopPropagation();
+    if(controlsVisible&&!V.paused)scheduleHide();
+  },{passive:!1});
 }
 
 (async function(){await loadSources();setTimeout(playNext,300)})();

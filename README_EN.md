@@ -16,7 +16,7 @@ BTV is a **Bilibili-inspired dark-theme fullscreen random short video player** �
 - 🌐 **Remote Fusion** — Supports 302 redirect / JSON API / direct stream / HTML page auto-detection for remote sources
 - 🔒 **Secure Playback** — HMAC-signed token mechanism, never exposes real file paths, safe to share
 - 🔄 **Smart Transcoding** — Non-H.264 videos auto-transcoded via ffmpeg in real-time; black-screen auto-retry with transcoding
-- 📱 **Mobile Gestures** — Left swipe to seek, right-side swipe for volume, swipe up/down for next/prev, double-tap for fullscreen
+- 📱 **Mobile Gestures** — Swipe up/down for stepless volume, swipe left/right to drag-seek, tap for controls, double-tap to pause or toggle orientation, long-press for 2× speed
 - ⌨️ **PC Keyboard** — Space / Arrow keys / F / V / Scroll wheel… full keyboard control
 
 ---
@@ -26,7 +26,7 @@ BTV is a **Bilibili-inspired dark-theme fullscreen random short video player** �
 | 🎨 Feature | 📝 Description |
 |-----------|----------------|
 | 🎭 Bilibili Dark Theme | DS-DIGIT font + dark background, immersive playback experience |
-| 📱 Mobile Gestures | Progress bar drag / left-right swipe to seek / right-side swipe for volume / up-down swipe to switch / double-tap fullscreen |
+| 📱 Mobile Gestures | Progress bar drag / swipe up-down for stepless volume / swipe left-right to drag-seek / tap for controls / double-tap pause or orientation / long-press 2× speed |
 | ⌨️ PC Keyboard Controls | Space pause · ←→ seek 5s · ↑↓ volume · F fullscreen · V mute · Scroll volume |
 | 🔀 Multi-Source Fusion | Local directory + remote API hybrid sources, 302 / JSON / MP4 / HTML 4 types auto-detected |
 | 🔄 Smart Transcoding | ffmpeg real-time codec detection, non-H.264 auto-transcode; container formats (AVI/MKV/MOV/FLV) auto-transcode |
@@ -174,10 +174,14 @@ BTV automatically detects remote API response types — no manual configuration 
 | 👆 Gesture | ⚡ Action |
 |-----------|----------|
 | Drag progress bar / swipe left-right on video | Seek playback position |
-| Swipe up/down on right side | Volume adjustment 🔊 |
-| Swipe up / down | Next / Previous video |
-| Single tap | Pause / Play ⏯️ |
-| Double tap | Toggle fullscreen 🖥️ |
+| Swipe up/down anywhere | Stepless volume adjustment 🔊 (up = louder, down = quieter) |
+| Swipe left | Fast-forward with drag preview ⏩ |
+| Swipe right | Rewind with drag preview ⏪ |
+| Drag progress bar | Seek directly |
+| Single tap | Show controls when hidden / hide when shown |
+| Double tap while controls shown | Pause / Play ⏯️ |
+| Double tap while controls hidden | Toggle landscape/fullscreen 🖥️ |
+| Long press | Temporary 2× speed, restore on release |
 | 🎲 Button | Random next video |
 
 ### 🖥️ Desktop Keyboard Shortcuts

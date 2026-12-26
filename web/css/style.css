@@ -4,7 +4,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:-ap
 #wrap.fs{width:100vw!important;height:100vh!important;z-index:99999;background:#000}
 :fullscreen #wrap,#wrap:-webkit-full-screen{width:100vw!important;height:100vh!important;background:#000}
 .lg-root{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;background:#000}
-video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;cursor:pointer;pointer-events:auto}
+video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;cursor:pointer;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none}
 /* 玻璃层：矩形由 js 按 DOM 实测位置写进去，这里只管裁掉库外扩的投影垫片 */
 .lg-layer{position:absolute;z-index:1;clip-path:inset(0);transition:opacity .4s}
 
@@ -84,6 +84,17 @@ video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;c
 }
 .btv-hud.show{opacity:1;transform:translate(-50%,0)}
 
+/* 手势调节提示：独立于控制栏，控制栏隐藏时也可见 */
+.btv-gesture-hud{
+  position:fixed;left:50%;top:16%;transform:translate(-50%,-6px);
+  z-index:55;padding:8px 18px;border-radius:99px;
+  background:rgba(18,18,20,.82);border:1px solid rgba(255,255,255,.12);
+  color:#fff;font-size:13px;font-variant-numeric:tabular-nums;letter-spacing:.02em;
+  white-space:nowrap;pointer-events:none;
+  opacity:0;transition:opacity .18s ease,transform .18s ease;
+}
+.btv-gesture-hud.show{opacity:1;transform:translate(-50%,0)}
+
 .btv-loading{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:30;display:none}
 .btv-loading.show{display:block}
 .btv-spinner{width:40px;height:40px;border:3px solid rgba(255,255,255,.2);border-top-color:#00b3ff;border-radius:50%;animation:spin .8s linear infinite}
@@ -145,4 +156,5 @@ video{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;c
   .btv-topbar-right{font-size:15px}
   .btv-toast{bottom:120px;font-size:14px}
   .btv-hud{font-size:14px;padding:7px 14px}
+  .btv-gesture-hud{top:18%;font-size:15px;padding:8px 16px}
 }
