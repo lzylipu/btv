@@ -177,9 +177,31 @@ async def _ffmpeg_transcode(source: str, is_url: bool = False):
         "-f", "mp4",
         "-",  # stdout
         stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.PIPE
+        # 转码进程的 stderr 无人消费；用 PIPE 会在长视频时写满并卡死 ffmpeg
+        stderr=asyncio.subprocess.DEVNULL
     )
     return proc
+
+
+async def _stream_ffmpeg(proc):
+    """转发转码输出，并在正常结束或客户端断开时回收 ffmpeg。"""
+    try:
+        while True:
+            chunk = await proc.stdout.read(64 * 1024)
+            if not chunk:
+                break
+            yield chunk
+    finally:
+        if proc.returncode is None:
+            proc.terminate()
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=2)
+            except asyncio.TimeoutError:
+                proc.kill()
+                await proc.wait()
+        else:
+            # 已退出也要 wait，避免留下僵尸进程
+            await proc.wait()
 
 
 def _needs_transcode(codec: str | None) -> bool:
@@ -207,7 +229,7 @@ async def api_play(token: str, request: Request, transcode: bool = False):
                 print(f"[btv] Transcoding remote video ({codec} -> h264): {vid_url[:60]}...")
                 proc = await _ffmpeg_transcode(vid_url, is_url=True)
                 return StreamingResponse(
-                    content=proc.stdout,
+                    content=_stream_ffmpeg(proc),
                     media_type="video/mp4",
                     headers={"X-Transcoded": codec, "Cache-Control": "no-cache"},
                 )
@@ -215,7 +237,7 @@ async def api_play(token: str, request: Request, transcode: bool = False):
             print(f"[btv] Re-muxing remote video via ffmpeg: {vid_url[:60]}...")
             proc = await _ffmpeg_transcode(vid_url, is_url=True)
             return StreamingResponse(
-                content=proc.stdout,
+                content=_stream_ffmpeg(proc),
                 media_type="video/mp4",
                 headers={"X-Transcoded": "remux", "Cache-Control": "no-cache"},
             )
@@ -236,7 +258,7 @@ async def api_play(token: str, request: Request, transcode: bool = False):
         print(f"[btv] Transcoding {Path(file_path).name} ({codec} -> h264)")
         proc = await _ffmpeg_transcode(file_path)
         return StreamingResponse(
-            content=proc.stdout,
+            content=_stream_ffmpeg(proc),
             media_type="video/mp4",
             headers={"X-Transcoded": codec},
         )
@@ -251,7 +273,7 @@ async def api_play(token: str, request: Request, transcode: bool = False):
         print(f"[btv] Container format {path.suffix} -> transcoding {path.name}")
         proc = await _ffmpeg_transcode(file_path)
         return StreamingResponse(
-            content=proc.stdout,
+            content=_stream_ffmpeg(proc),
             media_type="video/mp4",
             headers={"X-Transcoded": path.suffix.lstrip(".")},
         )
