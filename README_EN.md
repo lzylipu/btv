@@ -173,10 +173,9 @@ BTV automatically detects remote API response types — no manual configuration 
 
 | 👆 Gesture | ⚡ Action |
 |-----------|----------|
-| Drag progress bar / swipe left-right on video | Seek playback position |
 | Swipe up/down anywhere | Stepless volume adjustment 🔊 (up = louder, down = quieter) |
-| Swipe left | Fast-forward with drag preview ⏩ |
-| Swipe right | Rewind with drag preview ⏪ |
+| Swipe right on video | Fast-forward with continuous drag preview ⏩ |
+| Swipe left on video | Rewind with continuous drag preview ⏪ |
 | Drag progress bar | Seek directly |
 | Single tap | Show controls when hidden / hide when shown |
 | Double tap while controls shown | Pause / Play ⏯️ |

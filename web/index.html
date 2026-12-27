@@ -562,7 +562,8 @@ if(!isMobile){
 if(isMobile){
   var TS=null,pressTimer=null;
   var TOUCH_SLOP=10;
-  var SEEK_FULL_WIDTH_SECONDS=90;
+  /* 全屏宽度对应的进度跨度随片长自适应（60s~180s）：短片段更精确，长片不至于拖到崩溃 */
+  function seekSpanSeconds(dur){return Math.max(60,Math.min(180,dur*0.1))}
 
   function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
   function isControlTarget(t){return !!(t&&t.closest&&t.closest('.btv-btn,.btv-source-name,.btv-vol-slider-wrap,.btv-progress,.btv-controls'))}
@@ -644,11 +645,13 @@ if(isMobile){
       e.preventDefault();
       var dur=TS.startDur;
       if(!dur){TS.mode='pending';seekingPreview=!1;return}
-      var delta=-dx/window.innerWidth*SEEK_FULL_WIDTH_SECONDS;
+      /* 向右滑 = 快进，向左滑 = 快退；按像素连续映射，无固定步进 */
+      var delta=dx/window.innerWidth*seekSpanSeconds(dur);
       var target=clamp(TS.startPos+delta,0,dur);
+      var moved=target-TS.startPos;
       TS.previewTime=target;
       renderProgress(target,dur);
-      showGestureHud((delta>=0?'快进':'后退')+' '+(delta>=0?'+':'-')+Math.abs(Math.round(delta))+'秒 · '+fmt(target)+' / '+fmt(dur),0);
+      showGestureHud((moved>=0?'快进':'快退')+' '+(moved>=0?'+':'-')+Math.abs(moved).toFixed(1)+'秒 · '+fmt(target)+' / '+fmt(dur),0);
     }else if(TS.mode==='volume'){
       e.preventDefault();
       var span=Math.max(220,Math.min(window.innerHeight*0.6,360));
