@@ -1,4 +1,5 @@
 import random, os, httpx, asyncio, json
+from contextlib import asynccontextmanager
 from pathlib import Path
 from fastapi import FastAPI, Request
 from starlette.responses import RedirectResponse
@@ -8,27 +9,24 @@ from api.auth import resolve_token, is_remote_token, get_remote_info, register_r
 from api.config import CFG
 from api.scanner import get_random, get_random_any, get_source_list, get_name, get_stats, scan_all, is_remote_source, get_remote_url
 
-app = FastAPI(title="BTV", docs_url=None, redoc_url=None)
-WEB_DIR = Path(__file__).parent.parent / "web"
-http_client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
-
-FFMPEG_PATH = "/usr/bin/ffmpeg"
-FFPROBE_PATH = "/usr/bin/ffprobe"
-
-
-@app.on_event("startup")
-async def startup():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     # Check ffmpeg availability
     has_ffmpeg = os.path.isfile(FFMPEG_PATH) and os.access(FFMPEG_PATH, os.X_OK)
     print(f"[btv] ffmpeg: {'available' if has_ffmpeg else 'NOT found (transcoding disabled)'}")
     scan_all()
     stats = get_stats()
     print(f"[btv] Ready: {stats['local_total']} local, {stats['remote_count']} remote sources")
-
-
-@app.on_event("shutdown")
-async def shutdown():
+    yield
     await http_client.aclose()
+
+
+app = FastAPI(title="BTV", docs_url=None, redoc_url=None, lifespan=lifespan)
+WEB_DIR = Path(__file__).parent.parent / "web"
+http_client = httpx.AsyncClient(timeout=30.0, follow_redirects=True)
+
+FFMPEG_PATH = "/usr/bin/ffmpeg"
+FFPROBE_PATH = "/usr/bin/ffprobe"
 
 
 def _parse_remote_response(data, resp):
