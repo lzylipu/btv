@@ -25,7 +25,7 @@ BTV is a **Bilibili-inspired dark-theme fullscreen random short video player** �
 
 | 🎨 Feature | 📝 Description |
 |-----------|----------------|
-| 🎭 Bilibili Dark Theme | DS-DIGIT font + dark background, immersive playback experience |
+| 🎭 Bilibili Dark Theme | Dark background with liquid-glass controls for immersive playback |
 | 📱 Mobile Gestures | Progress bar drag / swipe up-down for stepless volume / swipe left-right to drag-seek / tap for controls / double-tap pause or orientation / long-press 2× speed |
 | ⌨️ PC Keyboard Controls | Space pause · ←→ seek 5s · ↑↓ volume · F fullscreen · V mute · Scroll volume |
 | 🔀 Multi-Source Fusion | Local directory + remote API hybrid sources, 302 / JSON / MP4 / HTML 4 types auto-detected |
