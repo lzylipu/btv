@@ -64,14 +64,21 @@ async def _fetch_remote(remote_url):
             token = register_remote(video_url, "远程视频")
             return {"token": token, "name": "远程视频", "remote": True}
 
-        for attempt in range(3):
-            try:
-                data = resp.json()
-                video_url, video_name = _parse_remote_response(data, resp)
-                if video_url:
-                    token = register_remote(video_url, video_name)
-                    return {"token": token, "name": video_name, "remote": True}
-                import asyncio
+        # JSON API：没取到链接就等 0.5 秒重新请求再解析，最多 3 次；
+        # HTML 等非 JSON 响应不做无意义的重复解析，直接走下面的 HTML 兜底。
+        if "html" not in content_type:
+            for attempt in range(3):
+                try:
+                    data = resp.json()
+                except Exception:
+                    data = None  # 不是合法 JSON，本轮算没取到
+                if data is not None:
+                    video_url, video_name = _parse_remote_response(data, resp)
+                    if video_url:
+                        token = register_remote(video_url, video_name)
+                        return {"token": token, "name": video_name, "remote": True}
+                if attempt == 2:
+                    break
                 await asyncio.sleep(0.5)
                 resp = await http_client.get(remote_url, timeout=15.0, follow_redirects=False)
                 if resp.status_code in (301, 302, 303, 307, 308):
@@ -81,9 +88,13 @@ async def _fetch_remote(remote_url):
                             location = "https:" + location
                         token = register_remote(location, "远程视频")
                         return {"token": token, "name": "远程视频", "remote": True}
-            except Exception:
-                if attempt == 2:
-                    pass
+                resp.raise_for_status()
+                content_type = (resp.headers.get("content-type") or "").lower()
+                if "video" in content_type or "octet-stream" in content_type:
+                    token = register_remote(str(resp.url), "远程视频")
+                    return {"token": token, "name": "远程视频", "remote": True}
+                if "json" not in content_type:
+                    break
 
         html = resp.text
         for pat in [r'src="([^"]*\.mp4[^"]*)"', r"src='([^']*\.mp4[^']*)'"]:
